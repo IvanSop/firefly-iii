@@ -1,0 +1,61 @@
+# syntax=docker/dockerfile:1
+
+# Build the front-end assets (Vite / SCSS / JS).
+FROM node:26-bookworm AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY resources/assets/v3/package.json resources/assets/v3/package.json
+RUN npm ci --no-audit --no-fund
+COPY resources/assets/v3 resources/assets/v3
+RUN npm run build --workspace=v3
+
+# Install PHP dependencies.
+FROM php:8.5-cli AS vendor
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip libicu-dev libzip-dev libpng-dev libjpeg62-turbo-dev \
+    && docker-php-ext-install -j"$(nproc)" bcmath intl zip gd \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-progress --optimize-autoloader
+
+# Production runtime: nginx + PHP-FPM from the Firefly III base image.
+FROM fireflyiii/base:latest
+
+ARG version=dev
+ENV VERSION=$version
+ENV PHP_MEMORY_LIMIT=512M
+
+LABEL org.opencontainers.image.title="Firefly III" \
+      org.opencontainers.image.description="Firefly III - personal finance manager (custom build)" \
+      org.opencontainers.image.licenses="AGPL-3.0-or-later"
+
+HEALTHCHECK --start-period=5m --interval=5s --timeout=3s --retries=3 \
+    CMD ["sh", "-c", "curl --insecure --silent --location --show-error --fail http://localhost:8080/health || exit 1"]
+
+WORKDIR /var/www/html
+
+USER root
+COPY --from=vendor /app/vendor ./vendor
+COPY app app
+COPY bootstrap bootstrap
+COPY config config
+COPY database database
+COPY public public
+COPY resources resources
+COPY routes routes
+COPY storage storage
+COPY artisan server.php index.php composer.json ./
+COPY --from=assets /app/public/build ./public/build
+COPY docker/prod-entrypoint.sh /usr/local/bin/entrypoint.sh
+
+RUN chmod 755 /usr/local/bin/entrypoint.sh \
+    && mkdir -p storage/app/public storage/build storage/database storage/debugbar storage/export \
+        storage/framework/cache/data storage/framework/sessions storage/framework/testing \
+        storage/framework/views storage/logs storage/upload \
+    && chown -R www-data:www-data storage bootstrap/cache \
+    && chmod -R 775 storage
+
+USER www-data
+EXPOSE 8080
