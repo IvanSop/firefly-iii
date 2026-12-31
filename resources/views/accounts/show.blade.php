@@ -156,8 +156,14 @@
         @endif
     </div>
 
+    <div class="account-transactions-layout">
     <div class="row">
-        <div class="@if(count($periods) > 0)col-lg-10 col-md-8 col-sm-12 @else col-lg-12 col-md-12 col-sm-12 @endif ">
+        @if(count($periods) > 0)
+            <div class="col-12 account-periods-col">
+                <x-lists.periods :periods="$periods" :horizontal="true" />
+            </div>
+        @endif
+        <div class="col-12 account-transactions-col">
             <div class="card mb-2">
                 <div class="card-header">
                     <h3 class="card-title">{{ __('firefly.transactions') }}
@@ -196,11 +202,7 @@
                 </div>
             </div>
         </div>
-        @if(count($periods) > 0)
-            <div class="col-lg-2 col-md-4 col-sm-12 col-xs-12">
-                <x-lists.periods :periods="$periods" />
-            </div>
-        @endif
+    </div>
     </div>
 @endsection
 
@@ -249,6 +251,75 @@
     <script src="v1/js/lib/jquery-ui.min.js?v={{ $FF_BUILD_TIME }}" type="text/javascript" nonce="{{ $JS_NONCE }}"></script>
     <script src="v1/js/lib/jquery.color-2.1.2.min.js?v={{ $FF_BUILD_TIME }}" type="text/javascript" nonce="{{ $JS_NONCE }}"></script>
     <script src="v1/js/ff/accounts/show.js?v={{ $FF_BUILD_TIME }}" type="text/javascript" nonce="{{ $JS_NONCE }}"></script>
+    <script nonce="{{ $JS_NONCE }}">
+        (function () {
+            document.querySelectorAll('.account-periods-shell').forEach(function (shell) {
+                var scroller = shell.querySelector('.account-periods');
+                var bar = shell.querySelector('.account-periods-scrollbar');
+                var thumb = shell.querySelector('.account-periods-thumb');
+                if (!scroller || !bar || !thumb) {
+                    return;
+                }
+                var update = function () {
+                    var max = scroller.scrollWidth - scroller.clientWidth;
+                    var needsScroll = max > 1;
+                    bar.hidden = !needsScroll;
+                    if (!needsScroll) {
+                        return;
+                    }
+                    var trackWidth = bar.clientWidth;
+                    var thumbWidth = Math.max(32, Math.round(trackWidth * scroller.clientWidth / scroller.scrollWidth));
+                    var maxThumb = Math.max(1, trackWidth - thumbWidth);
+                    thumb.style.width = thumbWidth + 'px';
+                    thumb.style.transform = 'translateX(' + (maxThumb * (scroller.scrollLeft / max)) + 'px)';
+                };
+                bar.addEventListener('click', function (event) {
+                    if (event.target === thumb) {
+                        return;
+                    }
+                    var rect = bar.getBoundingClientRect();
+                    var ratio = (event.clientX - rect.left) / rect.width;
+                    scroller.scrollTo({
+                        left: ratio * (scroller.scrollWidth - scroller.clientWidth),
+                        behavior: 'smooth'
+                    });
+                });
+                var dragging = false;
+                var startX = 0;
+                var startScroll = 0;
+                thumb.addEventListener('pointerdown', function (event) {
+                    dragging = true;
+                    startX = event.clientX;
+                    startScroll = scroller.scrollLeft;
+                    thumb.setPointerCapture(event.pointerId);
+                    event.preventDefault();
+                });
+                thumb.addEventListener('pointermove', function (event) {
+                    if (!dragging) {
+                        return;
+                    }
+                    var maxScroll = scroller.scrollWidth - scroller.clientWidth;
+                    var maxThumb = Math.max(1, bar.clientWidth - thumb.offsetWidth);
+                    scroller.scrollLeft = startScroll + (event.clientX - startX) * (maxScroll / maxThumb);
+                });
+                var stopDrag = function (event) {
+                    dragging = false;
+                    if (event.pointerId !== undefined && thumb.hasPointerCapture(event.pointerId)) {
+                        thumb.releasePointerCapture(event.pointerId);
+                    }
+                };
+                thumb.addEventListener('pointerup', stopDrag);
+                thumb.addEventListener('pointercancel', stopDrag);
+                scroller.addEventListener('scroll', update, { passive: true });
+                window.addEventListener('resize', update);
+                if (window.ResizeObserver) {
+                    new ResizeObserver(update).observe(scroller);
+                    new ResizeObserver(update).observe(bar);
+                }
+                update();
+            });
+        })();
+    </script>
 @endsection
 
 @section('styles')

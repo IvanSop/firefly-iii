@@ -1,11 +1,18 @@
+@props(['periods', 'horizontal' => false])
+@if($horizontal)
+<div class="account-periods-shell">
+    <div class="account-periods">
+@else
+<div>
+@endif
 @foreach($periods as $period)
-<div class="card mb-2">
+<div class="card {{ $horizontal ? '' : 'mb-2' }}">
     <div class="card-header">
         <h3 class="card-title"><a href="{{ $period['route'] }}">{{ $period['title'] }}</a>
         </h3>
     </div>
     <div class="card-body p-0">
-        <table class="table table-valign-middle table-sm">
+        <table class="table table-valign-middle table-sm periods-table">
             @if($period['total_transactions'] > 0)
                 <tr>
                     <td class="third">{{ __('firefly.transactions') }}</td>
@@ -95,3 +102,12 @@
 </div>
 
 @endforeach
+@if($horizontal)
+    </div>
+    <div class="account-periods-scrollbar" hidden>
+        <div class="account-periods-thumb"></div>
+    </div>
+</div>
+@else
+</div>
+@endif

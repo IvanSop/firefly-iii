@@ -1,3 +1,4 @@
+<div class="table-responsive">
 <table class="table table-valign-middle table-sm table-hover">
     <thead>
     <tr>
@@ -273,6 +274,7 @@
     </tr>
     </tfoot>
 </table>
+</div>
 @section('scripts')
 @parent
 {{--  required for groups.twig --}}

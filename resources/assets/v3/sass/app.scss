@@ -892,3 +892,109 @@ combo-box {
 }
 
 // combo box end
+
+// Account page: stack the period cards above the transactions table while the
+// content area is too narrow for the sidebar layout.
+.account-transactions-layout {
+    container: account-transactions / inline-size;
+}
+
+.account-transactions-layout .account-periods-col {
+    order: 1;
+    margin-bottom: 0.75rem;
+}
+
+.account-transactions-layout .account-transactions-col {
+    order: 2;
+}
+
+// Horizontally scrollable period cards on smaller account page screens.
+.account-periods {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 0.5rem;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+    scrollbar-width: none;
+}
+
+.account-periods::-webkit-scrollbar {
+    display: none;
+}
+
+.account-periods-scrollbar {
+    height: 8px;
+    margin-top: 0.25rem;
+    background: var(--bs-tertiary-bg);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.account-periods-scrollbar[hidden] {
+    display: none;
+}
+
+.account-periods-thumb {
+    height: 100%;
+    background-color: var(--bs-secondary-color);
+    border-radius: 4px;
+    cursor: grab;
+    transition: background-color 0.15s ease-in-out;
+}
+
+.account-periods-thumb:hover {
+    background-color: var(--bs-body-color);
+}
+
+.account-periods > .card {
+    flex: 0 0 16rem;
+    width: 16rem;
+    margin-bottom: 0;
+}
+
+// Keep long amounts inside the period summary cards.
+.periods-table {
+    table-layout: fixed;
+    width: 100%;
+}
+
+.periods-table td.third {
+    width: 45%;
+}
+
+.periods-table td.text-end {
+    overflow-wrap: anywhere;
+}
+
+@container account-transactions (min-width: 1600px) {
+    .account-transactions-layout .account-periods-col {
+        flex: 0 0 16.6667%;
+        max-width: 16.6667%;
+        width: 16.6667%;
+        order: 2;
+        margin-bottom: 0.5rem;
+    }
+
+    .account-transactions-layout .account-transactions-col {
+        flex: 0 0 83.3333%;
+        max-width: 83.3333%;
+        width: 83.3333%;
+        order: 1;
+    }
+
+    .account-periods {
+        display: block;
+        overflow-x: visible;
+        padding-bottom: 0;
+    }
+
+    .account-periods-scrollbar {
+        display: none;
+    }
+
+    .account-periods > .card {
+        flex: none;
+        width: auto;
+        margin-bottom: 0.5rem;
+    }
+}
