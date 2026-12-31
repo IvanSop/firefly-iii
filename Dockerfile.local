@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+
+# Build the front-end assets (Vite / SCSS / JS) for the local image.
+FROM node:26-bookworm AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+COPY resources/assets/v3/package.json resources/assets/v3/package.json
+RUN npm ci --no-audit --no-fund
+COPY resources/assets/v3 resources/assets/v3
+RUN npm run build --workspace=v3
+
+# Install PHP dependencies.
+FROM php:8.5-cli AS vendor
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git unzip libicu-dev libzip-dev libpng-dev libjpeg62-turbo-dev \
+    && docker-php-ext-install -j"$(nproc)" bcmath intl zip gd \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
+WORKDIR /app
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-interaction --prefer-dist --no-scripts --no-progress --optimize-autoloader
+
+# Runtime image: Firefly III served by the PHP built-in server.
+FROM php:8.5-cli AS runtime
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libicu-dev libzip-dev libpng-dev libjpeg62-turbo-dev \
+    && docker-php-ext-install -j"$(nproc)" bcmath intl pdo_mysql zip gd \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /var/www/html
+COPY --from=vendor /app/vendor ./vendor
+COPY app app
+COPY bootstrap bootstrap
+COPY config config
+COPY database database
+COPY public public
+COPY resources resources
+COPY routes routes
+COPY storage storage
+COPY artisan server.php index.php composer.json ./
+COPY --from=assets /app/public/build ./public/build
+COPY docker/local-entrypoint.sh /usr/local/bin/firefly-entrypoint
+RUN chmod 755 /usr/local/bin/firefly-entrypoint \
+    && mkdir -p storage/framework/cache/data storage/framework/sessions storage/framework/views \
+        storage/logs storage/upload storage/debugbar storage/export \
+    && chown -R www-data:www-data storage bootstrap/cache
+USER www-data
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/firefly-entrypoint"]
