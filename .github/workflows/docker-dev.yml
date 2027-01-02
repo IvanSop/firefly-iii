@@ -23,6 +23,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
+      - name: Generate JSON v3 translations
+        uses: JC5/firefly-iii-dev@main
+        with:
+          action: "ff3:json-translations v3"
+          output: ""
+        env:
+          FIREFLY_III_ROOT: /github/workspace
+          GH_TOKEN: ""
+
       - name: Set lowercase image name
         run: echo "IMAGE_NAME=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
